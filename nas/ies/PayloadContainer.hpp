@@ -26,6 +26,10 @@ class PayloadContainer : public Type6NasIe {
   PayloadContainer(
       uint8_t iei, const std::vector<PayloadContainerEntry>& content);
   virtual ~PayloadContainer();
+  PayloadContainer(const PayloadContainer& other);
+  PayloadContainer& operator=(const PayloadContainer& other);
+  PayloadContainer(PayloadContainer&& other) noexcept;
+  PayloadContainer& operator=(PayloadContainer&& other) noexcept;
 
   int Encode(uint8_t* buf, int len, uint8_t type) const;
   int Decode(const uint8_t* const buf, int len, bool is_iei, uint8_t type);
@@ -39,6 +43,19 @@ class PayloadContainer : public Type6NasIe {
   bool GetValue(std::vector<PayloadContainerEntry>& content) const;
 
  private:
+  // Decodes the multiple-payloads entry list into entries, advancing
+  // decoded_size by the consumed octets. Returns false on malformed input;
+  // on failure entries may hold partial state that the caller must release
+  // via DestroyPayloadContainerEntries().
+  bool DecodeMultiplePayloads(
+      const uint8_t* const buf, int& decoded_size, int len,
+      std::vector<PayloadContainerEntry>& entries);
+
+  // Releases the stored bstrings (used by the destructor and assignments).
+  void ReleaseStorage();
+  // Copies other's storage into this object (used by the copy operations).
+  void DeepCopyFrom(const PayloadContainer& other);
+
   std::optional<bstring> content_;
   std::optional<std::vector<PayloadContainerEntry>> contents_;
 };

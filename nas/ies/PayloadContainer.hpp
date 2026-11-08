@@ -39,6 +39,14 @@ class PayloadContainer : public Type6NasIe {
   bool GetValue(std::vector<PayloadContainerEntry>& content) const;
 
  private:
+  // Decodes the multiple-payloads entry list into entries, advancing
+  // decoded_size by the consumed octets. Returns false on malformed input;
+  // on failure entries may hold partial state that the caller must release
+  // via DestroyPayloadContainerEntries().
+  bool DecodeMultiplePayloads(
+      const uint8_t* const buf, int& decoded_size, int len,
+      std::vector<PayloadContainerEntry>& entries);
+
   std::optional<bstring> content_;
   std::optional<std::vector<PayloadContainerEntry>> contents_;
 };

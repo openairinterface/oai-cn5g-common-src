@@ -469,6 +469,31 @@ int QosRule::Decode(const uint8_t* const buf, int len) {
             pf_create_and_modify_and_replace_list);
   }
 
+  // Precedence and Segregation/QFI, when the length indicator covers them.
+  // A "delete existing QoS rule" carries neither (TS 24.501 §9.11.4.13), so
+  // anything left in its length is skipped
+  const int rule_end = 3 + length_;  // QoS rule ID + length + contents
+  if (rule_end > len) {
+    oai::logger::logger_common::nas().error(
+        "QoS rule length (%d octets) exceeds the buffer (%d octets)", rule_end,
+        len);
+    return KEncodeDecodeError;
+  }
+  if (rule_operation_code_ != kQosRuleRuleOperationCodeDeleteExistingQosRule) {
+    if (decoded_size < rule_end) {
+      uint8_t precedence = 0;
+      DECODE_U8(buf + decoded_size, precedence, decoded_size);
+      precedence_ = precedence;
+    }
+    if (decoded_size < rule_end) {
+      uint8_t octet_segregation_qfi = 0;
+      DECODE_U8(buf + decoded_size, octet_segregation_qfi, decoded_size);
+      segregation_ = (octet_segregation_qfi >> 6) & 0x01;
+      qfi_         = octet_segregation_qfi & 0x3f;
+    }
+  }
+  if (decoded_size < rule_end) decoded_size = rule_end;
+
   oai::logger::logger_common::nas().debug(
       "Decoded QosRule (len %d)", decoded_size);
   return decoded_size;

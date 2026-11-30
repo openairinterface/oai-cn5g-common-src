@@ -172,7 +172,7 @@ int QosFlowDescription::Decode(const uint8_t* const buf, int len) {
   // Octet 5: Operation code (3 bits) + spare (4 bits)
   uint8_t octet5 = {};
   DECODE_U8(buf + decoded_size, octet5, decoded_size);
-  operation_code_ = (octet5 & 0x80) >> 5;
+  operation_code_ = (octet5 >> 5) & 0x07;  // 3 bits, as encoded
 
   // Octet 6: spare + e (1 bit) + number of parameters (6 bits)
   uint8_t octet6 = {};

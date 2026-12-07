@@ -37,6 +37,18 @@ http_client::~http_client() {
 }
 
 //---------------------------------------------------------------------------------------------
+void http_client::set_tls_options(const tls_options& options) {
+  m_tls_options = options;
+  if (!options.verify_peer || !options.verify_host) {
+    m_sbi_logger.warn(
+        "HTTP Client: TLS server verification is disabled (certificate: %s, "
+        "host name: %s)",
+        options.verify_peer ? "verified" : "not verified",
+        options.verify_host ? "verified" : "not verified");
+  }
+}
+
+//---------------------------------------------------------------------------------------------
 std::shared_ptr<http_client> http_client::create_instance(
     const oai::logger::printf_logger& logger, int timeout_ms,
     const std::string& interface, uint8_t http_version, bool enable_tls,
@@ -298,12 +310,23 @@ void http_client::prepare_session(
     // HTTP/2 is negotiated with ALPN; NPN is no longer supported by cpr
     cpr::SslOptions sslOpts = cpr::Ssl(cpr::ssl::ALPN{true});
 
-    sslOpts.SetOption(cpr::ssl::VerifyHost{false});
-    sslOpts.SetOption(cpr::ssl::VerifyPeer{false});
+    // The server shall prove its identity: certificate chain and host name
+    sslOpts.SetOption(cpr::ssl::VerifyPeer{m_tls_options.verify_peer});
+    sslOpts.SetOption(cpr::ssl::VerifyHost{m_tls_options.verify_host});
+    // OCSP stapling is not required from the server
     sslOpts.SetOption(cpr::ssl::VerifyStatus{false});
 
+    if (!m_tls_options.ca_file.empty()) {
+      sslOpts.SetOption(cpr::ssl::CaInfo{std::string(m_tls_options.ca_file)});
+    }
+    // Client certificate for mutual TLS
+    if (!m_tls_options.cert_file.empty() && !m_tls_options.key_file.empty()) {
+      sslOpts.SetOption(
+          cpr::ssl::CertFile{std::string(m_tls_options.cert_file)});
+      sslOpts.SetOption(cpr::ssl::KeyFile{std::string(m_tls_options.key_file)});
+    }
+
     session->SetSslOptions(sslOpts);
-    session->SetVerifySsl(false);
   }
 }
 

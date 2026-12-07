@@ -19,6 +19,25 @@ using namespace oai::common::sbi;
 
 namespace oai::http {
 
+/*
+ * TLS settings of the HTTP client, applied to every https request.
+ * The server certificate chain and the name in the certificate are verified
+ * unless explicitly disabled.
+ */
+struct tls_options {
+  // Verify the certificate chain of the server
+  bool verify_peer = true;
+  // Verify that the certificate is issued for the host of the request
+  bool verify_host = true;
+  // PEM file with the trusted CA certificates; the system trust store is used
+  // when empty
+  std::string ca_file;
+  // PEM client certificate and private key for mutual TLS; no client
+  // certificate is presented when empty
+  std::string cert_file;
+  std::string key_file;
+};
+
 const std::string MIME_BOUNDARY = "----Boundary";
 
 class http_client : public std::enable_shared_from_this<http_client> {
@@ -70,6 +89,7 @@ class http_client : public std::enable_shared_from_this<http_client> {
   bool m_enable_tls;
   std::optional<std::string>
       m_public_key_path;  // store the public key path when TLS is enabled
+  tls_options m_tls_options;
   inline static std::shared_ptr<http_client> instance;
 
  public:
@@ -80,6 +100,14 @@ class http_client : public std::enable_shared_from_this<http_client> {
       request_type_e request_type = request_type_e::SIMPLE);
 
   virtual ~http_client();
+
+  /*
+   * Set the TLS settings used for https requests. To be called before the
+   * first request is sent.
+   * @param [const tls_options&] options: TLS settings
+   * @return void
+   */
+  void set_tls_options(const tls_options& options);
 
   /*
    * Get a static instance

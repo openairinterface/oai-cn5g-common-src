@@ -266,13 +266,12 @@ pfcp_ie* pfcp_ie::new_pfcp_ie_from_stream(std::istream& is) {
         ie->load_from(is);
         return ie;
       } break;
-        //    case PFCP_IE_DOWNLINK_DATA_SERVICE_INFORMATION: {
-        //        pfcp_downlink_data_service_information_ie *ie = new
-        //        pfcp_downlink_data_service_information_ie(tlv);
-        //        ie->load_from(is);
-        //        return ie;
-        //      }
-        //      break;
+      case PFCP_IE_DOWNLINK_DATA_SERVICE_INFORMATION: {
+        pfcp_downlink_data_service_information_ie* ie =
+            new pfcp_downlink_data_service_information_ie(tlv);
+        ie->load_from(is);
+        return ie;
+      } break;
         //    case PFCP_IE_DOWNLINK_DATA_NOTIFICATION_DELAY: {
         //        pfcp_downlink_data_notification_delay_ie *ie = new
         //        pfcp_downlink_data_notification_delay_ie(tlv);

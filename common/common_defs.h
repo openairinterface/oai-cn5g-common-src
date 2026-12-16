@@ -77,13 +77,19 @@ typedef enum {
   sIZE += sizeof(uint16_t)
 #endif
 
+// do/while(0): the size must only grow when the value is written, also under
+// an "if" without braces
 #define ENCODE_U8(buffer, value, size)                                         \
-  *(uint8_t*) (buffer) = value;                                                \
-  size += sizeof(uint8_t)
+  do {                                                                         \
+    *(uint8_t*) (buffer) = value;                                              \
+    size += sizeof(uint8_t);                                                   \
+  } while (0)
 
 #define ENCODE_U16(buffer, value, size)                                        \
-  *(uint16_t*) (buffer) = htons(value);                                        \
-  size += sizeof(uint16_t)
+  do {                                                                         \
+    *(uint16_t*) (buffer) = htons(value);                                      \
+    size += sizeof(uint16_t);                                                  \
+  } while (0)
 
 #define ENCODE_U24(buffer, value, size)                                        \
   do {                                                                         \
@@ -94,8 +100,10 @@ typedef enum {
   } while (0)
 
 #define ENCODE_U32(buffer, value, size)                                        \
-  *(uint32_t*) (buffer) = htonl(value);                                        \
-  size += sizeof(uint32_t)
+  do {                                                                         \
+    *(uint32_t*) (buffer) = htonl(value);                                      \
+    size += sizeof(uint32_t);                                                  \
+  } while (0)
 
 ////////////
 #define IPV4_STR_ADDR_TO_INADDR(AdDr_StR, InAdDr, MeSsAgE)                     \

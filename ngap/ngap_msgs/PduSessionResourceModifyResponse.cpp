@@ -208,7 +208,8 @@ bool PduSessionResourceModifyResponseMsg::decode(Ngap_NGAP_PDU_t* ngapMsgPdu) {
         }
       } break;
       case Ngap_ProtocolIE_ID_id_RAN_UE_NGAP_ID: {
-        if (ngap_ie->criticality == Ngap_Criticality_reject &&
+        // TS 38.413 §9.2.1.6: criticality ignore, as encoded above
+        if (ngap_ie->criticality == Ngap_Criticality_ignore &&
             ngap_ie->value.present ==
                 Ngap_PDUSessionResourceModifyResponseIEs__value_PR_RAN_UE_NGAP_ID) {
           if (!NgapUeMessage::m_RanUeNgapId.decode(
@@ -245,11 +246,14 @@ bool PduSessionResourceModifyResponseMsg::decode(Ngap_NGAP_PDU_t* ngapMsgPdu) {
         }
       } break;
       default: {
-        oai::logger::logger_common::ngap().error(
-            "Decoded NGAP Message PDU error");
-
-        return false;
-      }
+        // Optional IEs not supported yet (Failed to Modify List, User
+        // Location Information, Criticality Diagnostics) are skipped so the
+        // PDU sessions the RAN did modify are still processed
+        oai::logger::logger_common::ngap().warn(
+            "PDU Session Resource Modify Response: IE id %ld not supported, "
+            "skipped",
+            ngap_ie->id);
+      } break;
     }
   }
 

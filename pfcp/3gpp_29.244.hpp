@@ -2729,55 +2729,63 @@ class pfcp_apply_action_ie : public pfcp_ie {
     s.set(apply_action);
   }
 };
-////-------------------------------------
-//// IE DOWNLINK_DATA_SERVICE_INFORMATION
-// class pfcp_downlink_data_service_information_ie : public pfcp_ie {
-// public:
-//  uint8_t todo;
-//
-//  //--------
-//  pfcp_downlink_data_service_information_ie(const
-//  pfcp::downlink_data_service_information_t& b) :
-//  pfcp_ie(PFCP_IE_DOWNLINK_DATA_SERVICE_INFORMATION){
-//    todo = 0;
-//    tlv.set_length(1);
-//  }
-//  //--------
-//  pfcp_downlink_data_service_information_ie() :
-//  pfcp_ie(PFCP_IE_DOWNLINK_DATA_SERVICE_INFORMATION){
-//    todo = 0;
-//    tlv.set_length(1);
-//  }
-//  //--------
-//  pfcp_downlink_data_service_information_ie(const pfcp_tlv& t) : pfcp_ie(t) {
-//    todo = 0;
-//  };
-//  //--------
-//  void to_core_type(pfcp::downlink_data_service_information_t& b) {
-//    b.todo = todo;
-//  }
-//  //--------
-//  void dump_to(std::ostream& os) {
-//    tlv.dump_to(os);
-//    os.write(reinterpret_cast<const char*>(&todo), sizeof(todo));
-//  }
-//  //--------
-//  void load_from(std::istream& is) {
-//    //tlv.load_from(is);
-//    if (tlv.get_length() != 1) {
-//      throw pfcp_tlv_bad_length_exception(tlv.type, tlv.get_length(),
-//      __FILE__, __LINE__);
-//    }
-//    is.read(reinterpret_cast<char*>(&todo), sizeof(todo));
-//  }
-//  //--------
-//  void to_core_type(pfcp_ies_container& s) {
-//      pfcp::downlink_data_service_information_t
-//      downlink_data_service_information = {};
-//      to_core_type(downlink_data_service_information);
-//      s.set(downlink_data_service_information);
-//  }
-//};
+//-------------------------------------
+// IE DOWNLINK_DATA_SERVICE_INFORMATION (TS 29.244 8.2.27)
+class pfcp_downlink_data_service_information_ie : public pfcp_ie {
+ public:
+  pfcp::downlink_data_service_information_t v;
+
+  //--------
+  explicit pfcp_downlink_data_service_information_ie(
+      const pfcp::downlink_data_service_information_t& b)
+      : pfcp_ie(PFCP_IE_DOWNLINK_DATA_SERVICE_INFORMATION), v(b) {
+    tlv.set_length(1 + v.ppi + v.qfii);
+  }
+  //--------
+  explicit pfcp_downlink_data_service_information_ie(const pfcp_tlv& t)
+      : pfcp_ie(t), v() {}
+  //--------
+  void to_core_type(pfcp::downlink_data_service_information_t& b) { b = v; }
+  //--------
+  void dump_to(std::ostream& os) {
+    tlv.dump_to(os);
+    uint8_t flags = (v.qfii << 1) | v.ppi;
+    os.write(reinterpret_cast<const char*>(&flags), sizeof(flags));
+    if (v.ppi) {
+      uint8_t ppi = v.Paging_Policy_Indication & 0x3F;
+      os.write(reinterpret_cast<const char*>(&ppi), sizeof(ppi));
+    }
+    if (v.qfii) {
+      uint8_t qfi = v.qfi & 0x3F;
+      os.write(reinterpret_cast<const char*>(&qfi), sizeof(qfi));
+    }
+  }
+  //--------
+  void load_from(std::istream& is) {
+    uint8_t flags = 0;
+    if (tlv.get_length() >= 1)
+      is.read(reinterpret_cast<char*>(&flags), sizeof(flags));
+    v.ppi  = flags & 0x01;
+    v.qfii = (flags >> 1) & 0x01;
+    if (tlv.get_length() < 1 + v.ppi + v.qfii) {
+      throw pfcp_tlv_bad_length_exception(
+          tlv.type, tlv.get_length(), __FILE__, __LINE__);
+    }
+    uint8_t octet = 0;
+    if (v.ppi) {
+      is.read(reinterpret_cast<char*>(&octet), sizeof(octet));
+      v.Paging_Policy_Indication = octet & 0x3F;
+    }
+    if (v.qfii) {
+      is.read(reinterpret_cast<char*>(&octet), sizeof(octet));
+      v.qfi = octet & 0x3F;
+    }
+    // Skip any trailing spare octets
+    is.ignore(tlv.get_length() - (1 + v.ppi + v.qfii));
+  }
+  //--------
+  void to_core_type(pfcp_ies_container& s) { s.set(v); }
+};
 ////-------------------------------------
 //// IE DOWNLINK_DATA_NOTIFICATION_DELAY
 // class pfcp_downlink_data_notification_delay_ie : public pfcp_ie {
@@ -4948,10 +4956,12 @@ class pfcp_downlink_data_report_ie : public pfcp_grouped_ie {
       std::shared_ptr<pfcp_pdr_id_ie> sie(new pfcp_pdr_id_ie(b.pdr_id.second));
       add_ie(sie);
     }
-    // TODO Later(SXa, N4) if (b.downlink_data_service_information.first)
-    // {std::shared_ptr<pfcp_downlink_data_service_information_ie> sie(new
-    // pfcp_downlink_data_service_information_ie(b.downlink_data_service_information.second));
-    // add_ie(sie);}
+    if (b.downlink_data_service_information.first) {
+      std::shared_ptr<pfcp_downlink_data_service_information_ie> sie(
+          new pfcp_downlink_data_service_information_ie(
+              b.downlink_data_service_information.second));
+      add_ie(sie);
+    }
   }
   //--------
   pfcp_downlink_data_report_ie()

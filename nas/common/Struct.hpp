@@ -59,10 +59,42 @@ typedef struct SNSSAI_s {
 
 } SNSSAI_t;
 
-typedef struct {
-  uint8_t ie_type;
-  uint8_t ie_len;
-  bstring ie_value;
+typedef struct IE_t {
+  uint8_t ie_type  = 0;
+  uint8_t ie_len   = 0;
+  bstring ie_value = NULL;
+
+  IE_t() = default;
+  ~IE_t() {
+    if (ie_value != NULL) bdestroy(ie_value);
+  }
+  IE_t(const IE_t& other)
+      : ie_type(other.ie_type),
+        ie_len(other.ie_len),
+        ie_value(other.ie_value != NULL ? bstrcpy(other.ie_value) : NULL) {}
+  IE_t(IE_t&& other) noexcept
+      : ie_type(other.ie_type), ie_len(other.ie_len), ie_value(other.ie_value) {
+    other.ie_value = NULL;
+  }
+  IE_t& operator=(const IE_t& other) {
+    if (this != &other) {
+      ie_type = other.ie_type;
+      ie_len  = other.ie_len;
+      if (ie_value != NULL) bdestroy(ie_value);
+      ie_value = other.ie_value != NULL ? bstrcpy(other.ie_value) : NULL;
+    }
+    return *this;
+  }
+  IE_t& operator=(IE_t&& other) noexcept {
+    if (this != &other) {
+      ie_type = other.ie_type;
+      ie_len  = other.ie_len;
+      if (ie_value != NULL) bdestroy(ie_value);
+      ie_value       = other.ie_value;
+      other.ie_value = NULL;
+    }
+    return *this;
+  }
 } IE_t;
 
 typedef struct {
@@ -71,10 +103,50 @@ typedef struct {
   bstring ie_value;
 } IE_t_E;
 
-typedef struct {
-  uint8_t length;
+typedef struct PayloadContainerEntry {
+  uint16_t length = 0;
   uint8_t payloadContainerType : 4;
-  std::vector<IE_t> optionalIE;
+  std::vector<IE_t> optionalIE;  // owning elements
+  bstring contents = NULL;
+
+  PayloadContainerEntry()
+      : length(0), payloadContainerType(0), contents(NULL) {}
+  ~PayloadContainerEntry() {
+    if (contents != NULL) bdestroy(contents);
+  }
+  PayloadContainerEntry(const PayloadContainerEntry& other)
+      : length(other.length),
+        payloadContainerType(other.payloadContainerType),
+        optionalIE(other.optionalIE),  // deep via IE_t copy operations
+        contents(other.contents != NULL ? bstrcpy(other.contents) : NULL) {}
+  PayloadContainerEntry(PayloadContainerEntry&& other) noexcept
+      : length(other.length),
+        payloadContainerType(other.payloadContainerType),
+        optionalIE(std::move(other.optionalIE)),
+        contents(other.contents) {
+    other.contents = NULL;
+  }
+  PayloadContainerEntry& operator=(const PayloadContainerEntry& other) {
+    if (this != &other) {
+      length               = other.length;
+      payloadContainerType = other.payloadContainerType;
+      optionalIE           = other.optionalIE;
+      if (contents != NULL) bdestroy(contents);
+      contents = other.contents != NULL ? bstrcpy(other.contents) : NULL;
+    }
+    return *this;
+  }
+  PayloadContainerEntry& operator=(PayloadContainerEntry&& other) noexcept {
+    if (this != &other) {
+      length               = other.length;
+      payloadContainerType = other.payloadContainerType;
+      optionalIE           = std::move(other.optionalIE);
+      if (contents != NULL) bdestroy(contents);
+      contents       = other.contents;
+      other.contents = NULL;
+    }
+    return *this;
+  }
 } PayloadContainerEntry;
 
 typedef struct IMEISV_s {
